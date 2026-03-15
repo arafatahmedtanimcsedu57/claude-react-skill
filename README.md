@@ -85,13 +85,65 @@ src/
 └── lib/                    # Utilities
 ```
 
-## State Management Decision Tree
+## State Management
+
+State management follows a strict decision tree. Every piece of state must go through this flow:
 
 ```
-Server data?           --> RTK Query (default) or TanStack Query (no Redux)
-Shared across siblings? --> Redux Toolkit
-Shared in parent-child? --> Zustand
-Local to one component? --> useState / useReducer
+Is the state derived from server data?
+├── YES → RTK Query (default) or TanStack Query (if no Redux)
+│
+└── NO → Is the state shared between sibling components?
+         (Components in different branches of the tree)
+         ├── YES → Redux Toolkit (RTK)
+         │
+         └── NO → Is the state shared within a parent-child branch?
+                  ├── YES → Zustand
+                  │
+                  └── NO → useState / useReducer
+```
+
+### RTK Query — Server & Cached Data
+
+For all data fetched from APIs. Preferred when Redux is already in the project.
+
+- Define API slices with `createApi` and `fetchBaseQuery`
+- Auto-generated hooks: `useGetUsersQuery`, `useCreatePostMutation`, etc.
+- Tag-based cache invalidation — mutations invalidate related query tags
+- Co-locate API slices with the infrastructure layer (`infrastructure/api/`)
+- In Next.js, prefer Server Components for initial data fetching; use RTK Query for client-side mutations and refetching
+- For optimistic updates during mutations, pair with `useOptimistic`
+
+### Redux Toolkit (RTK) — Sibling Component Communication
+
+For client state shared across components in **different branches** of the component tree.
+
+- One `createSlice` per domain feature with typed initial state
+- Async operations via `createAsyncThunk` with proper typing
+- Define selectors in the slice file
+- Export typed hooks (`useAppSelector`, `useAppDispatch`) from `store/hooks.ts`
+- Never put server-cached data in plain RTK slices — use RTK Query instead
+
+### Zustand — Parent-Child Branch State
+
+For client state shared within a **single parent-child branch** of the component tree.
+
+- One store per feature branch with explicit TypeScript interface
+- Use middleware sparingly: `persist` for local storage, `devtools` for debugging
+- Derive computed values via selectors, not stored state
+- Stores should not depend on each other
+
+### Local State — useState / useReducer
+
+For state scoped to a single component (toggles, input values, open/close).
+
+### Store Directory Structure
+
+```
+store/
+├── slices/                # RTK slices — one per domain feature
+├── zustand/               # Zustand stores — one per feature branch
+└── hooks.ts               # Typed store hooks (useAppSelector, useAppDispatch)
 ```
 
 ## React 19 Hook Selection Guide
